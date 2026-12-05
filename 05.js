@@ -16,6 +16,23 @@ fs.readFile('05.txt', 'utf8', (err, data) => {
     console.log(sum([...all]))
     //24848 too low
     //24948 (typo)
+    let done = new Set();
+    let tobd = new Set([0]);
+    while (tobd.size > 0){
+        //console.log(tobd);
+        let ntodb = new Set();
+        for(let v of tobd){
+            done.add(v);
+            for(let btn of btns){
+                let nv = app(btn,v);
+                if (!done.has(nv)){
+                    ntodb.add(nv);
+                }
+            }
+        }
+        tobd = ntodb;
+    }
+    console.log(sum([...done]));
 });
 
 function app(btn,v){
@@ -36,7 +53,7 @@ function app(btn,v){
     }else{
         console.error(`Unknown button ${btn}`)
     }
-    if (ret.length>4){
+    if (`${ret}`.length>4){
         ret = v;
     }
     if (!h[ret]){
