@@ -20,17 +20,16 @@ fs.readFile('07.txt', 'utf8', (err, data) => {
         if (!defs[a[5]]) addinfs(a[5], [a[4],'is','before',a[3],'and',a[0]]);
     }
   }
-  console.log(evl('SHOVEL',new Set()));
-  exit();
+  //console.log(evl('SHOVEL',new Set()));
   //[ 16465,19237 ]
-  console.log(evl('X'));
+  console.log(evl('X',new Set()));
 });
 
 function evl(s,stck){
     let r = defs[s];
-    console.log('evl:',s,stck)
+    console.log('evl:',s,[...stck].join(','))
     if (stck.has(s)) {
-        console.log('quitting',s,stck)
+        console.log('quitting',s)
         return;
     }
     let ss = new Set([s,...stck]);
@@ -51,25 +50,29 @@ function evl(s,stck){
 }
 
 function evll(r,stck){
-    if (r[2] === 'at'){
-        return r[3].split(',').map(Number) 
+    try{
+        if (r[2] === 'at'){
+            return r[3].split(',').map(Number) 
+        }
+        if (r[3]==='from'){
+            let [u,v] = r[2].split(',').map(Number);
+            let [x,y] = evl(r[4],stck);
+            return [x+u,y+v];
+        }
+        if (r[2] === 'between'){
+            let [u,v] = evl(r[3],stck)
+            let [x,y] = evl(r[5],stck)
+            return [(u+x)/2,(v+y)/2]
+        }
+        if (r[2] === 'before'){
+            let [u,v] = evl(r[3],stck)
+            let [x,y] = evl(r[5],stck)
+            return [2*u-x,2*v-y]
+        }
+        console.warn(`cannot do ${s} = ${r}`)
+    }catch(e){
+        return
     }
-    if (r[3]==='from'){
-        let [u,v] = r[2].split(',').map(Number);
-        let [x,y] = evl(r[4],stck);
-        return [x+u,y+v];
-    }
-    if (r[2] === 'between'){
-        let [u,v] = evl(r[3],stck)
-        let [x,y] = evl(r[5],stck)
-        return [(u+x)/2,(v+y)/2]
-    }
-    if (r[2] === 'before'){
-        let [u,v] = evl(r[3],stck)
-        let [x,y] = evl(r[5],stck)
-        return [2*u-x,2*v-y]
-    }
-    console.warn(`cannot do ${s} = ${r}`)
 }
 function range(n) {
   return [...Array(Math.floor(n))].map((_, i) => i);
