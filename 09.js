@@ -2,45 +2,140 @@ let fs = require('fs');
 fs.readFile('09.txt', 'utf8', (err, data) => {
     const B = data.split('\n').map(s=>s.trim());
     function cornerKind(b,x,y){
-        // Return TRBL - 0 No go, 1 Can go
-        return [
-            y>1             && new Set(['F','7','|']).has(b[y-1][x]),
-            x<b[y].length-1 && new Set(['J','7','-']).has(b[y][x+1]),
-            y<b.length-1    && new Set(['J','L','|']).has(b[y+1][x]),
-            x>0             && new Set(['F','L','-']).has(b[y][x-1])
-        ].map(a=>a?"1":"0").join('');
+        const [tp,rt,dn,lt] = 'F7|,J7-,JL|,FL-'.split(',').map(s=>{
+            return c => c==='.'?'.':s.indexOf(c)>=0?'1':'0'
+        })
+        let ret = [
+            y===0?'0'           : tp(b[y-1][x]),
+            x>=b[y].length-1?'0': rt(b[y][x+1]),
+            y>=b.length-1?'0'   : dn(b[y+1][x]),
+            x===0?'0'           : lt(b[y][x-1])
+        ];
+        if (ret.filter(c=>c==='0').length === 2) ret = ret.map(c=>c==='.'?'1':c);
+        if (ret.filter(c=>c==='1').length === 2) ret = ret.map(c=>c==='.'?'0':c);
+        return ret.join('');
+    }
+    const kkHash = {
+        '0011':'7',
+        '1001':'J',
+        '1100':'L',
+        '0110':'F',
+        '1010':'|',
+        '0101':'-',
     }
     function passThrough(g){
         return g.map((r,y)=>r.split('').map((c,x)=>{
             if(new Set(['7','J','L','F','#','|','-']).has(c)){
                 return c
             } else {
-                return ({
-                    '0011':'7',
-                    '1001':'J',
-                    '1100':'L',
-                    '0110':'F',
-                    '1010':'|',
-                    '0101':'-',
-                })[cornerKind(g,x,y)]||'.';
+                return kkHash[cornerKind(g,x,y)]||'.';
             }
         }).join(''))
     }
-    const show = g=>g.join('\n');
-    console.log(show(B),'\n');
-    let x = [...B];
-    let changed = true;
-    while(changed){
-        const newX = passThrough(x);
-        changed = newX.join('')!==x.join('');
-        x = newX;
+    const ch = {
+        '|': 2,
+        '-': 3,
+        'F': 5,
+        '7': 7,
+        'L': 11,
+        'J': 13,
     }
+    function cost(g){
+        return g.map((r,y)=>r.split('').map((c,x)=>(1000*x+y+1)*(ch[c]||0)))
+    }
+    const show = g=>g.join('\n');
+    function fillIn(x){
+        let changed = true;
+        while(changed){
+            const newX = passThrough(x);
+            changed = newX.join('')!==x.join('');
+            x = newX;
+        }
+        return x;
+    }
+    let x = fillIn([...B]);
     console.log(show(x));
-    console.log(cornerKind(x,1,0));
+    console.log(sum(cost(x).map(sum)))
+    //7983854902
+    let dotBlocks = {};
+    let [a,b] = findNextDot([3,1],x);
+    let knowns = {}
+    for(let bb = 0; bb<5000;bb++){
+        let kk = cornerKind(x,a,b)
+        let p = kk.indexOf('.');
+        let opts = [0,1].map(z=>kkHash[kk.split('').map((c,i)=>i===p?z:c==='.'?(1-z):c).join('')]);
+        if (opts.every(i=>i)){
+            //console.log(bb,a,b)
+            for(let o of opts){
+                let w = fillIn(replace(x,a,b,o));
+                if (!loop(w,a,b)){
+                    knowns[[a,b]] = opts.find(e=>e!==o)
+                }
+            }
+        }
+        [a,b] = findNextDot([a,b],x);
+        if ([a,b].some(x=>x===undefined)) break;
+    }
+    console.log(knowns);
 });
-
+function diffs(a,b,label){
+    let ret = {};
+    for(let i=0;i<a.length;i++){
+        for(let j=0;j<a[i].length;j++){
+            if (a[i][j]!==b[i][j]){
+                ret[[i,j]] = label;
+            }
+        }
+    }
+    return Object.keys(ret).length;
+}
+function replace(x,a,b,o){
+    return [...x.slice(0,b),
+        x[b].split('').map((c,i)=>i===a?o:c).join(''),
+        ...x.slice(b+1)]
+}
+function findNextDot([a,b],g){
+    for(let i=b;i<g.length;i++){
+        let s = g[i];
+        let p = s.indexOf('.',i!==b?0:a+1);
+        if (p>=0) return [p,i];
+    }
+    return []
+}
+const [N,E,S,W] = [[0,-1],[1,0],[0,1],[-1,0]]
+const exits = {
+    'L': [N,E],
+    'F': [E,S],
+    'J': [W,N],
+    '7': [W,S],
+    '-': [E,W],
+    '|': [N,S],
+}
+function loop(b,x,y){
+    // Return true if this is still good - there is no loop
+    let vec;
+    let visited = new Set()
+    while (!visited.has(`${x}${y}`)){
+        visited.add(`${x}${y}`)
+        let c = b[y][x];
+        //console.log(`in loop x,y:${[x,y]} vec:${vec}, c:${c}, exits ${exits[c]}`)
+        if (c==='.') return true;
+        if (!vec){
+            vec = exits[c][0]
+        }else{
+            vec = vsum([...exits[c],vec])
+        }
+        [x,y] = [x+vec[0],y+vec[1]];
+    }
+    if (visited.size === b.length * b[0].length){
+        console.log("FINISHED!");
+        return true;
+    }
+    return false;
+}
 function range(n) {
   return [...Array(Math.floor(n))].map((_, i) => i);
 }
 
-const sum = l=>l.reduce((acc,v)=>acc+v,0);
+const sum = l=>l.reduce((acc,v)=>acc+Number(v),0);
+const vsum = l=>[sum(l.map(x=>x[0])),sum(l.map(x=>x[1]))]
