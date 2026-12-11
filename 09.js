@@ -1,64 +1,55 @@
 let fs = require('fs');
 fs.readFile('09.txt', 'utf8', (err, data) => {
     const B = data.split('\n').map(s=>s.trim());
-    function cornerKind(b,x,y){
-        const [tp,rt,dn,lt] = 'F7|,J7-,JL|,FL-'.split(',').map(s=>{
-            return c => c==='.'?'.':s.indexOf(c)>=0?'1':'0'
-        })
-        let ret = [
-            y===0?'0'           : tp(b[y-1][x]),
-            x>=b[y].length-1?'0': rt(b[y][x+1]),
-            y>=b.length-1?'0'   : dn(b[y+1][x]),
-            x===0?'0'           : lt(b[y][x-1])
-        ];
-        if (ret.filter(c=>c==='0').length === 2) ret = ret.map(c=>c==='.'?'1':c);
-        if (ret.filter(c=>c==='1').length === 2) ret = ret.map(c=>c==='.'?'0':c);
-        return ret.join('');
-    }
-    const kkHash = {
-        '0011':'7',
-        '1001':'J',
-        '1100':'L',
-        '0110':'F',
-        '1010':'|',
-        '0101':'-',
-    }
-    function passThrough(g){
-        return g.map((r,y)=>r.split('').map((c,x)=>{
-            if(new Set(['7','J','L','F','#','|','-']).has(c)){
-                return c
-            } else {
-                return kkHash[cornerKind(g,x,y)]||'.';
-            }
-        }).join(''))
-    }
-    const ch = {
-        '|': 2,
-        '-': 3,
-        'F': 5,
-        '7': 7,
-        'L': 11,
-        'J': 13,
-    }
-    function cost(g){
-        return g.map((r,y)=>r.split('').map((c,x)=>(1000*x+y+1)*(ch[c]||0)))
-    }
-    const show = g=>g.join('\n');
-    function fillIn(x){
-        let changed = true;
-        while(changed){
-            const newX = passThrough(x);
-            changed = newX.join('')!==x.join('');
-            x = newX;
-        }
-        return x;
-    }
     let x = fillIn([...B]);
     console.log(show(x));
     console.log(sum(cost(x).map(sum)))
     //7983854902
-    let dotBlocks = {};
-    let [a,b] = findNextDot([3,1],x);
+    r = fixABunch(x);
+    while (r.changes > 0) {
+        console.log(show(r.grid));
+        console.log(r.changes);
+        r = fixABunch(r.grid);
+    }
+    console.log(show(r.grid));
+    console.log('cost',sum(cost(r.grid).map(sum)))
+    //8670954041 too high
+    console.log('number dots',r.grid.map(r=>r.split('').filter(c=>c==='.').length).reduce((a,b)=>a+b,0))
+});
+function passThrough(g){
+    return g.map((r,y)=>r.split('').map((c,x)=>{
+        if(new Set(['7','J','L','F','#','|','-']).has(c)){
+            return c
+        } else {
+            return kkHash[cornerKind(g,x,y)]||'.';
+        }
+    }).join(''))
+}
+const ch = {
+    '|': 2,
+    '-': 3,
+    'F': 5,
+    '7': 7,
+    'L': 11,
+    'J': 13,
+}
+function cost(g){
+    return g.map((r,y)=>r.split('').map((c,x)=>(1000*x+y+1)*(ch[c]||0)))
+}
+const show = g=>g.join('\n');
+function fillIn(x){
+    let changed = true;
+    while(changed){
+        const newX = passThrough(x);
+        changed = newX.join('')!==x.join('');
+        x = newX;
+    }
+    return x;
+}
+
+function fixABunch(x){
+    let [a,b] = findNextDot([0,0],x);
+    if ([a,b].some(x=>x===undefined)) return {changes: 0, grid: x};
     let knowns = {}
     for(let bb = 0; bb<5000;bb++){
         let kk = cornerKind(x,a,b)
@@ -77,7 +68,36 @@ fs.readFile('09.txt', 'utf8', (err, data) => {
         if ([a,b].some(x=>x===undefined)) break;
     }
     console.log(knowns);
-});
+    let x2 = x.map((r,y)=>r.split('').map((c,x)=>{
+        if (c==='.'){
+            return knowns[[x,y]]||c;
+        } else {
+            return c;
+        }}).join(''))
+    return {changes: Object.keys(knowns).length, grid: fillIn(x2)};
+};
+function cornerKind(b,x,y){
+    const [tp,rt,dn,lt] = 'F7|,J7-,JL|,FL-'.split(',').map(s=>{
+        return c => c==='.'?'.':s.indexOf(c)>=0?'1':'0'
+    })
+    let ret = [
+        y===0?'0'           : tp(b[y-1][x]),
+        x>=b[y].length-1?'0': rt(b[y][x+1]),
+        y>=b.length-1?'0'   : dn(b[y+1][x]),
+        x===0?'0'           : lt(b[y][x-1])
+    ];
+    if (ret.filter(c=>c==='0').length === 2) ret = ret.map(c=>c==='.'?'1':c);
+    if (ret.filter(c=>c==='1').length === 2) ret = ret.map(c=>c==='.'?'0':c);
+    return ret.join('');
+}
+const kkHash = {
+    '0011':'7',
+    '1001':'J',
+    '1100':'L',
+    '0110':'F',
+    '1010':'|',
+    '0101':'-',
+}
 function diffs(a,b,label){
     let ret = {};
     for(let i=0;i<a.length;i++){
