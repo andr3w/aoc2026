@@ -7,6 +7,7 @@ fs.readFile('09.txt', 'utf8', (err, data) => {
     //7983854902
     r = fixABunch(x);
     while (r.changes > 0) {
+        isConsistent(r.grid);
         console.log(show(r.grid));
         console.log(r.changes);
         r = fixABunch(r.grid);
@@ -18,7 +19,7 @@ fs.readFile('09.txt', 'utf8', (err, data) => {
 });
 function passThrough(g){
     return g.map((r,y)=>r.split('').map((c,x)=>{
-        if(new Set(['7','J','L','F','#','|','-']).has(c)){
+        if(c!=='.'){
             return c
         } else {
             return kkHash[cornerKind(g,x,y)]||'.';
@@ -36,6 +37,28 @@ const ch = {
 function cost(g){
     return g.map((r,y)=>r.split('').map((c,x)=>(1000*x+y+1)*(ch[c]||0)))
 }
+function isConsistent(g){
+    for(let y=0;y<g.length;y++){
+        for(let x=0;x<g[y].length;x++){
+            let ch = g[y][x]
+            if(ch!=='.'){
+                let rt = x<g[y].length-1 && g[y][x+1]!=='.' && g[y][x+1];
+                // No right exit but rt has left exit
+                if (rt && new Set(''.split('|LJ#')).has(ch) && new Set('JL-'.split).has(rt)){
+                    console.log('inconsistent',x,y,ch,rt);
+                    return false;
+                }
+                let bt = y<g.length-1 && g[y+1][x]!=='.' && g[y+1][x];
+                // No bottom exit but bt has top exit
+                if (bt && new Set(''.split('|F7#')).has(ch) && new Set('F7-'.split).has(bt)){
+                    console.log('inconsistent',x,y,ch,bt);
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
 const show = g=>g.join('\n');
 function fillIn(x){
     let changed = true;
@@ -52,7 +75,13 @@ function fixABunch(x){
     if ([a,b].some(x=>x===undefined)) return {changes: 0, grid: x};
     let knowns = {}
     for(let bb = 0; bb<5000;bb++){
-        let kk = cornerKind(x,a,b)
+        if ([a,b].some(x=>x===undefined)) break;
+        let kk = cornerKind(x,a,b);
+        //Should have ..01
+        if (kk.split('').toSorted().join('')!=='..01') {
+            [a,b] = findNextDot([a,b],x);
+            continue;
+        };
         let p = kk.indexOf('.');
         let opts = [0,1].map(z=>kkHash[kk.split('').map((c,i)=>i===p?z:c==='.'?(1-z):c).join('')]);
         if (opts.every(i=>i)){
@@ -65,7 +94,6 @@ function fixABunch(x){
             }
         }
         [a,b] = findNextDot([a,b],x);
-        if ([a,b].some(x=>x===undefined)) break;
     }
     console.log(knowns);
     let x2 = x.map((r,y)=>r.split('').map((c,x)=>{
